@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulateur de Budget d'Investissement Agricole (FCFA)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Police Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7f5;
+            color: #1e293b;
+        }
+
+        /* Personnalisation des curseurs (range inputs) */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            background: #e2e8f0;
+            height: 0.45rem;
+            border-radius: 9999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -5px;
+            background-color: #059669;
+            height: 1.15rem;
+            width: 1.15rem;
+            border-radius: 9999px;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            background-color: #047857;
+            transform: scale(1.1);
+        }
+
+        /* Masquer les flèches natives sur certains inputs numériques si désiré tout en gardant l'accessibilité */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            opacity: 1;
+        }
+
+        /* Styles spécifiques pour l'impression / export PDF */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-full-width {
+                width: 100% !important;
+                max-width: 100% !important;
+                grid-column: span 12 / span 12 !important;
+            }
+            .card-shadow {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            .sticky-summary {
+                position: static !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-200 selection:text-emerald-900">
+
+    <!-- En-tête de l'application -->
+    <header class="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="flex items-start sm:items-center gap-4">
+                    <div class="bg-emerald-700/60 border border-emerald-500/40 p-3 rounded-2xl shadow-inner shrink-0">
+                        <i class="fa-solid fa-seedling text-2xl sm:text-3xl text-emerald-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight">
+                            Simulateur de Budget Agricole
+                        </h1>
+                        <p class="text-emerald-100/90 text-xs sm:text-sm mt-1">
+                            Planification financière et chiffrage d'aménagement d'exploitation (en FCFA)
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Boutons de scénarios rapides -->
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <span class="text-xs uppercase tracking-wider text-emerald-200 font-semibold mr-1 hidden sm:inline">Préréglages :</span>
+                    <button type="button" id="btnPresetEco" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-leaf text-emerald-300"></i>
+                        <span>Option Économique</span>
+                    </button>
+                    <button type="button" id="btnPresetStd" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-emerald-950 shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-tractor"></i>
+                        <span>Option Standard (Mécanisée)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Toast (remplace alert) -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none no-print">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm font-medium">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+            <span id="toastMessage">Action effectuée</span>
+        </div>
+    </div>
+
+    <!-- Contenu Principal -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- COLONNE GAUCHE : PARAMÈTRES & POSTES DE DÉPENSES (7 colonnes sur grand écran) -->
+            <div class="lg:col-span-7 space-y-6 print-full-width">
+
+                <!-- 1. PARAMÈTRES GÉNÉRAUX DU TERRAIN -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 card-shadow">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800">1. Superficie de l'exploitation</h2>
+                                <p class="text-xs text-slate-500">Ajuste automatiquement les postes proportionnels à la surface</p>
+                            </div>
+                        </div>
+                        <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200" id="badgeSuperficie">
+                            1.0 ha
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <div>
+                            <label for="inputSuperficie" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Superficie du terrain (en hectares)
+                            </label>
+                            <div class="relative">
+                                <input type="number" id="inputSuperficie" value="1" min="0.1" max="1000" step="0.1"
+                                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 pr-12 text-base font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none transition">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 uppercase">ha</span>
+                            </div>
+                        </div>
+                        <div class="no-print">
+                            <div class="flex justify-between text-xs text-slate-500 font-medium mb-2">
+                                <span>0,5 ha</span>
+                                <span>5 ha</span>
+                                <span>10 ha</span>
+                            </div>
+                            <input type="range" id="rangeSuperficie" min="0.5" max="10" step="0.5" value="1" class="w-full">
+                            <p class="text-[11px] text-slate-400 mt-1.5">
+                                Équivaut à <strong id="displayMetresCarres" class="text-slate-600">10 000 m²</strong>
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. PRÉPARATION DU TERRAIN -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 card-shadow">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+                                <i class="fa-solid fa-trowel"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800">2. Préparation du terrain</h2>
+                                <p class="text-xs text-slate-500">Défrichage, nettoyage et labour avant mise en culture</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">Sous-total pôle</span>
+                            <span id="subtotalPrep" class="text-sm sm:text-base font-extrabold text-amber-700">655 000 FCFA</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <!-- Défrichage / Nettoyage -->
+                        <div class="bg-slate-50/70 rounded-xl p-4 border border-slate-200/60">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                <label class="text-sm font-bold text-slate-700">
+                                    Défrichage / Nettoyage <span class="text-xs font-normal text-slate-500">(par hectare)</span>
+                                </label>
+                                <span id="totalDefrichageDisplay" class="text-sm font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                    600 000 FCFA
+                                </span>
+                            </div>
+
+                            <!-- Sélecteur Manuel / Mécanisé / Personnalisé -->
+                            <div class="grid grid-cols-3 gap-2 mb-3 no-print">
+                                <button type="button" data-mode="manuel" class="defrichage-btn py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center">
+                                    Manuel<br><span class="text-[11px] font-normal opacity-80">300 000 / ha</span>
+                                </button>
+                                <button type="button" data-mode="machine" class="defrichage-btn py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center">
+                                    Machine<br><span class="text-[11px] font-normal opacity-80">600 000 / ha</span>
+                                </button>
+                                <button type="button" data-mode="custom" class="defrichage-btn py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center">
+                                    Personnalisé<br><span class="text-[11px] font-normal opacity-80">Montant libre</span>
+                                </button>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                                <div class="relative w-full sm:w-1/2">
+                                    <input type="number" id="inputDefrichageUnit" value="600000" min="0" step="10000"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-20 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA/ha</span>
+                                </div>
+                                <p class="text-xs text-slate-500">
+                                    Calcul : <span id="formulaDefrichage" class="font-medium text-slate-700">600 000 × 1 ha</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Labour -->
+                        <div class="bg-slate-50/70 rounded-xl p-4 border border-slate-200/60">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                <label for="inputLabourUnit" class="text-sm font-bold text-slate-700">
+                                    Labour du sol <span class="text-xs font-normal text-slate-500">(suggéré : 30 000 à 80 000 FCFA/ha)</span>
+                                </label>
+                                <span id="totalLabourDisplay" class="text-sm font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                    55 000 FCFA
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                                <div class="relative">
+                                    <input type="number" id="inputLabourUnit" value="55000" min="0" step="5000"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-20 text-sm font-bold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA/ha</span>
+                                </div>
+                                <div class="no-print">
+                                    <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                                        <span>30 000</span>
+                                        <span>55 000</span>
+                                        <span>80 000</span>
+                                    </div>
+                                    <input type="range" id="rangeLabour" min="30000" max="80000" step="5000" value="55000" class="w-full">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. ACCÈS À L'EAU & ÉNERGIE -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 card-shadow">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
+                                <i class="fa-solid fa-droplet"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800">3. Accès à l'eau & Énergie</h2>
+                                <p class="text-xs text-slate-500">Forage, stockage d'eau, pompage solaire et irrigation</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">Sous-total pôle</span>
+                            <span id="subtotalEau" class="text-sm sm:text-base font-extrabold text-sky-700">8 500 000 FCFA</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-5">
+                        <!-- Forage (Prix/m x Profondeur) -->
+                        <div class="bg-sky-50/60 rounded-xl p-4 border border-sky-200/70">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-bore-hole text-sky-600"></i>
+                                    <span class="text-sm font-bold text-slate-800">Forage complet</span>
+                                </div>
+                                <span id="totalForageDisplay" class="text-sm font-extrabold text-sky-800 bg-white px-3 py-1 rounded-lg border border-sky-200 shadow-2xs">
+                                    4 200 000 FCFA
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="inputForagePrixMetre" class="block text-xs font-semibold text-slate-600 mb-1">
+                                        Coût par mètre linéaire
+                                    </label>
+                                    <div class="relative">
+                                        <input type="number" id="inputForagePrixMetre" value="70000" min="0" step="5000"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-18 text-sm font-bold text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none">
+                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA/m</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="inputForageProfondeur" class="block text-xs font-semibold text-slate-600 mb-1">
+                                        Profondeur estimée (mètres)
+                                    </label>
+                                    <div class="relative">
+                                        <input type="number" id="inputForageProfondeur" value="60" min="1" max="500" step="5"
+                                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-16 text-sm font-bold text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none">
+                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">mètres</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bassin, Solaire, Irrigation -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Bassin de rétention -->
+                            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                                <label for="inputBassin" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                    <i class="fa-solid fa-water text-sky-500 mr-1"></i> Bassin de rétention
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="inputBassin" value="800000" min="0" step="50000"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-14 text-sm font-bold text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-1">Réserve tampon d'eau d'irrigation</p>
+                            </div>
+
+                            <!-- Installation solaire -->
+                            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+                                <label for="inputSolaire" class="block text-xs font-bold text-slate-700 mb-1.5">
+                                    <i class="fa-solid fa-solar-panel text-amber-500 mr-1"></i> Installation solaire
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="inputSolaire" value="1500000" min="0" step="50000"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-14 text-sm font-bold text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-1">Panneaux, pompe immergée et onduleur</p>
+                            </div>
+                        </div>
+
+                        <!-- Système d'irrigation (proportionnel à l'hectare) -->
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                                <label for="inputIrrigationUnit" class="text-sm font-bold text-slate-700">
+                                    <i class="fa-solid fa-faucet-drip text-sky-600 mr-1"></i> Système d'irrigation <span class="text-xs font-normal text-slate-500">(par hectare)</span>
+                                </label>
+                                <span id="totalIrrigationDisplay" class="text-sm font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                    2 000 000 FCFA
+                                </span>
+                            </div>
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                                <div class="relative w-full sm:w-1/2">
+                                    <input type="number" id="inputIrrigationUnit" value="2000000" min="0" step="100000"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-20 text-sm font-bold text-slate-800 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA/ha</span>
+                                </div>
+                                <p class="text-xs text-slate-500">
+                                    Réseau goutte-à-goutte / aspersion (<span id="formulaIrrigation" class="font-medium text-slate-700">2 000 000 × 1 ha</span>)
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. INFRASTRUCTURES & SÉCURISATION -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 card-shadow">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                                <i class="fa-solid fa-warehouse"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800">4. Infrastructures & Sécurisation</h2>
+                                <p class="text-xs text-slate-500">Clôture périphérique et bâtiment de stockage</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">Sous-total pôle</span>
+                            <span id="subtotalInfra" class="text-sm sm:text-base font-extrabold text-indigo-700">3 500 000 FCFA</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <!-- Clôture -->
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                <label for="inputClotureBase" class="text-sm font-bold text-slate-700">
+                                    <i class="fa-solid fa-border-all text-indigo-600 mr-1"></i> Clôture (grillage périphérique)
+                                </label>
+                                <span id="totalClotureDisplay" class="text-sm font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                    1 500 000 FCFA
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                                <div class="relative">
+                                    <input type="number" id="inputClotureBase" value="1500000" min="0" step="50000"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-14 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA</span>
+                                </div>
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-white px-3 py-2 rounded-xl border border-slate-200">
+                                    <input type="checkbox" id="checkClotureScale" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                                    <span class="text-xs font-medium text-slate-700 leading-tight">
+                                        Ajuster selon le périmètre (<span class="text-indigo-600 font-semibold">× √ha</span>)
+                                    </span>
+                                </label>
+                            </div>
+                            <p id="clotureHelpText" class="text-[11px] text-slate-500 mt-2">
+                                Montant fixe saisi directement (base standard : 1 500 000 FCFA pour 400 m linéaires).
+                            </p>
+                        </div>
+
+                        <!-- Hangar -->
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                                <label for="inputHangar" class="text-sm font-bold text-slate-700">
+                                    <i class="fa-solid fa-house-chimney text-indigo-600 mr-1"></i> Hangar de stockage
+                                </label>
+                                <span id="totalHangarDisplay" class="text-sm font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                    2 000 000 FCFA
+                                </span>
+                            </div>
+                            <div class="relative w-full sm:w-1/2">
+                                <input type="number" id="inputHangar" value="2000000" min="0" step="100000"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-14 text-sm font-bold text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1.5">Abri matériel agricole, intrants et stockage des récoltes.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. OPTIONS COMPLÉMENTAIRES, IMPRÉVUS & POSTES PERSONNALISÉS -->
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 card-shadow">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                        <div class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+                                <i class="fa-solid fa-sliders"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800">5. Imprévus, OPEX & Postes libres</h2>
+                                <p class="text-xs text-slate-500">Sécurité financière, fonds de roulement et besoins spécifiques</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 block">Sous-total pôle</span>
+                            <span id="subtotalOptions" class="text-sm sm:text-base font-extrabold text-rose-700">632 750 FCFA</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-5">
+                        <!-- Marge pour imprévus -->
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="rangeImprevus" class="text-sm font-bold text-slate-700">
+                                    Marge pour imprévus (<span id="labelImprevusPct" class="text-rose-600 font-extrabold">5 %</span> du CAPEX)
+                                </label>
+                                <span id="totalImprevusDisplay" class="text-sm font-bold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                    632 750 FCFA
+                                </span>
+                            </div>
+                            <input type="range" id="rangeImprevus" min="0" max="20" step="1" value="5" class="w-full no-print">
+                            <div class="flex justify-between text-[11px] text-slate-400 mt-1 no-print">
+                                <span>0 % (Aucun)</span>
+                                <span>5 % (Recommandé)</span>
+                                <span>10 %</span>
+                                <span>20 % (Prudent)</span>
+                            </div>
+                        </div>
+
+                        <!-- Fonds de roulement / OPEX -->
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                                <label for="inputOpex" class="text-sm font-bold text-slate-700">
+                                    Fonds de roulement / OPEX (1ère campagne)
+                                </label>
+                                <div class="flex items-center gap-1.5 no-print">
+                                    <button type="button" data-opex="500000" class="btn-quick-opex text-[11px] font-semibold px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-600 transition">+500k</button>
+                                    <button type="button" data-opex="1000000" class="btn-quick-opex text-[11px] font-semibold px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-slate-600 transition">+1M</button>
+                                    <button type="button" data-opex="0" class="btn-quick-opex text-[11px] font-semibold px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-rose-400 text-slate-500 transition">RAZ</button>
+                                </div>
+                            </div>
+                            <div class="relative w-full sm:w-2/3">
+                                <input type="number" id="inputOpex" value="0" min="0" step="50000"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 pr-14 text-sm font-bold text-slate-800 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 outline-none">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">FCFA</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1.5">Semences/plants, engrais, produits phytosanitaires, analyse de sol et main-d'œuvre de démarrage.</p>
+                        </div>
+
+                        <!-- Postes de dépenses personnalisés -->
+                        <div class="pt-2">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-sm font-bold text-slate-700">Postes supplémentaires personnalisés</span>
+                                <button type="button" id="btnAddCustomItem" class="no-print px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plus"></i>
+                                    <span>Ajouter un poste</span>
+                                </button>
+                            </div>
+                            <div id="customItemsContainer" class="space-y-2.5">
+                                <!-- Les lignes personnalisées seront injectées ici en JS -->
+                            </div>
+                            <p id="emptyCustomHint" class="text-xs text-slate-400 italic bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200 text-center">
+                                Aucun poste supplémentaire ajouté (ex : logement gardien, château d'eau, motoculteur...).
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- COLONNE DROITE : TABLEAU DE BORD & SYNTHÈSE FINANCIÈRE (5 colonnes sur grand écran) -->
+            <div class="lg:col-span-5 space-y-6 sticky top-6 sticky-summary print-full-width">
+
+                <!-- CARTE PRINCIPALE DU BUDGET TOTAL -->
+                <div class="bg-slate-900 text-white rounded-3xl shadow-xl p-6 sm:p-7 border border-slate-800 relative overflow-hidden">
+                    <!-- Décoration subtile en arrière-plan -->
+                    <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none"></div>
+                    <div class="absolute -left-10 -bottom-10 w-40 h-40 rounded-full bg-sky-500/10 blur-2xl pointer-events-none"></div>
+
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Budget Global Estimé</span>
+                            <span id="summaryModeTag" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200">
+                                Standard (Mécanisé)
+                            </span>
+                        </div>
+
+                        <div class="my-3">
+                            <div id="grandTotalDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                                13 287 750 FCFA
+                            </div>
+                            <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-300">
+                                <span>CAPEX pur : <strong id="capexOnlyDisplay" class="text-white">12 655 000 FCFA</strong></span>
+                                <span class="text-slate-600">•</span>
+                                <span>Coût / ha : <strong id="costPerHaDisplay" class="text-emerald-300">13 287 750 FCFA</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Barre de répartition visuelle horizontale multi-segments -->
+                        <div class="mt-6">
+                            <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+                                <span>Répartition du budget</span>
+                                <span>100 %</span>
+                            </div>
+                            <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden flex p-0.5 gap-0.5">
+                                <div id="barEau" class="bg-sky-400 h-full rounded-l-full transition-all duration-300" style="width: 64%;" title="Eau & Énergie"></div>
+                                <div id="barInfra" class="bg-indigo-400 h-full transition-all duration-300" style="width: 26%;" title="Infrastructures & Clôture"></div>
+                                <div id="barPrep" class="bg-amber-400 h-full transition-all duration-300" style="width: 5%;" title="Préparation terrain"></div>
+                                <div id="barOptions" class="bg-rose-400 h-full rounded-r-full transition-all duration-300" style="width: 5%;" title="Imprévus, OPEX & Autres"></div>
+                            </div>
+                        </div>
+
+                        <!-- Détail par pôle avec pourcentages -->
+                        <div class="mt-6 space-y-3 border-t border-slate-800 pt-5">
+                            <!-- Pôle Eau & Énergie -->
+                            <div class="flex items-center justify-between text-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-3 h-3 rounded-full bg-sky-400 shrink-0"></span>
+                                    <span class="text-slate-200 font-medium">Eau & Énergie</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="cardEauVal" class="font-bold text-white">8 500 000 FCFA</span>
+                                    <span id="cardEauPct" class="text-xs text-sky-400 font-semibold ml-1.5">(64 %)</span>
+                                </div>
+                            </div>
+
+                            <!-- Pôle Infrastructures -->
+                            <div class="flex items-center justify-between text-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-3 h-3 rounded-full bg-indigo-400 shrink-0"></span>
+                                    <span class="text-slate-200 font-medium">Infrastructures & Clôture</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="cardInfraVal" class="font-bold text-white">3 500 000 FCFA</span>
+                                    <span id="cardInfraPct" class="text-xs text-indigo-400 font-semibold ml-1.5">(26 %)</span>
+                                </div>
+                            </div>
+
+                            <!-- Pôle Préparation -->
+                            <div class="flex items-center justify-between text-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-3 h-3 rounded-full bg-amber-400 shrink-0"></span>
+                                    <span class="text-slate-200 font-medium">Préparation du terrain</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="cardPrepVal" class="font-bold text-white">655 000 FCFA</span>
+                                    <span id="cardPrepPct" class="text-xs text-amber-400 font-semibold ml-1.5">(5 %)</span>
+                                </div>
+                            </div>
+
+                            <!-- Pôle Imprévus & OPEX -->
+                            <div class="flex items-center justify-between text-sm">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-3 h-3 rounded-full bg-rose-400 shrink-0"></span>
+                                    <span class="text-slate-200 font-medium">Imprévus, OPEX & Autres</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="cardOptionsVal" class="font-bold text-white">632 750 FCFA</span>
+                                    <span id="cardOptionsPct" class="text-xs text-rose-400 font-semibold ml-1.5">(5 %)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Actions (Copier / Imprimer PDF / Réinitialiser) -->
+                        <div class="mt-7 grid grid-cols-2 gap-3 no-print">
+                            <button type="button" id="btnCopySummary" class="col-span-2 sm:col-span-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>Copier le devis</span>
+                            </button>
+                            <button type="button" id="btnPrintPdf" class="col-span-2 sm:col-span-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-semibold text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-file-pdf text-rose-400"></i>
+                                <span>Imprimer / PDF</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TABLEAU DÉTAILLÉ RÉCAPITULATIF LIGNE PAR LIGNE -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 card-shadow">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500">
+                            Détail poste par poste
+                        </h3>
+                        <span class="text-xs font-medium text-slate-400">Montants en FCFA</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-slate-400 text-[11px] uppercase">
+                                    <th class="py-2 font-semibold">Poste</th>
+                                    <th class="py-2 font-semibold text-right">Montant</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryTableBody" class="divide-y divide-slate-100 text-slate-700">
+                                <!-- Généré dynamiquement par JS -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="border-t-2 border-slate-800 font-extrabold text-slate-900">
+                                    <td class="py-3">TOTAL GÉNÉRAL</td>
+                                    <td id="tableGrandTotal" class="py-3 text-right text-emerald-700">13 287 750 FCFA</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Pied de page -->
+    <footer class="bg-white border-t border-slate-200 py-5 mt-8 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>Outil d'estimation financière agricole • Les montants sont indicatifs et ajustables selon votre zone géographique.</p>
+            <button type="button" id="btnResetAll" class="text-slate-600 hover:text-rose-600 font-semibold underline underline-offset-2 transition">
+                Réinitialiser tous les paramètres
+            </button>
+        </div>
+    </footer>
+
+    <!-- LOGIQUE JAVASCRIPT -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- ÉTAT DE L'APPLICATION ---
+            let state = {
+                superficie: 1,
+                defrichageMode: 'machine', // 'manuel' | 'machine' | 'custom'
+                defrichageUnit: 600000,
+                labourUnit: 55000,
+                clotureBase: 1500000,
+                clotureScale: false,
+                foragePrixMetre: 70000,
+                forageProfondeur: 60,
+                bassin: 800000,
+                hangar: 2000000,
+                solaire: 1500000,
+                irrigationUnit: 2000000,
+                imprevusPct: 5,
+                opex: 0,
+                customItems: [] // { id, label, amount }
+            };
+
+            // --- RÉFÉRENCES DOM ---
+            const els = {
+                inputSuperficie: document.getElementById('inputSuperficie'),
+                rangeSuperficie: document.getElementById('rangeSuperficie'),
+                badgeSuperficie: document.getElementById('badgeSuperficie'),
+                displayMetresCarres: document.getElementById('displayMetresCarres'),
+
+                defrichageBtns: document.querySelectorAll('.defrichage-btn'),
+                inputDefrichageUnit: document.getElementById('inputDefrichageUnit'),
+                totalDefrichageDisplay: document.getElementById('totalDefrichageDisplay'),
+                formulaDefrichage: document.getElementById('formulaDefrichage'),
+
+                inputLabourUnit: document.getElementById('inputLabourUnit'),
+                rangeLabour: document.getElementById('rangeLabour'),
+                totalLabourDisplay: document.getElementById('totalLabourDisplay'),
+
+                inputForagePrixMetre: document.getElementById('inputForagePrixMetre'),
+                inputForageProfondeur: document.getElementById('inputForageProfondeur'),
+                totalForageDisplay: document.getElementById('totalForageDisplay'),
+
+                inputBassin: document.getElementById('inputBassin'),
+                inputSolaire: document.getElementById('inputSolaire'),
+                inputIrrigationUnit: document.getElementById('inputIrrigationUnit'),
+                totalIrrigationDisplay: document.getElementById('totalIrrigationDisplay'),
+                formulaIrrigation: document.getElementById('formulaIrrigation'),
+
+                inputClotureBase: document.getElementById('inputClotureBase'),
+                checkClotureScale: document.getElementById('checkClotureScale'),
+                totalClotureDisplay: document.getElementById('totalClotureDisplay'),
+                clotureHelpText: document.getElementById('clotureHelpText'),
+                inputHangar: document.getElementById('inputHangar'),
+                totalHangarDisplay: document.getElementById('totalHangarDisplay'),
+
+                rangeImprevus: document.getElementById('rangeImprevus'),
+                labelImprevusPct: document.getElementById('labelImprevusPct'),
+                totalImprevusDisplay: document.getElementById('totalImprevusDisplay'),
+
+                inputOpex: document.getElementById('inputOpex'),
+                quickOpexBtns: document.querySelectorAll('.btn-quick-opex'),
+
+                btnAddCustomItem: document.getElementById('btnAddCustomItem'),
+                customItemsContainer: document.getElementById('customItemsContainer'),
+                emptyCustomHint: document.getElementById('emptyCustomHint'),
+
+                // Sous-totaux pôles
+                subtotalPrep: document.getElementById('subtotalPrep'),
+                subtotalEau: document.getElementById('subtotalEau'),
+                subtotalInfra: document.getElementById('subtotalInfra'),
+                subtotalOptions: document.getElementById('subtotalOptions'),
+
+                // Carte synthèse droite
+                summaryModeTag: document.getElementById('summaryModeTag'),
+                grandTotalDisplay: document.getElementById('grandTotalDisplay'),
+                capexOnlyDisplay: document.getElementById('capexOnlyDisplay'),
+                costPerHaDisplay: document.getElementById('costPerHaDisplay'),
+
+                barEau: document.getElementById('barEau'),
+                barInfra: document.getElementById('barInfra'),
+                barPrep: document.getElementById('barPrep'),
+                barOptions: document.getElementById('barOptions'),
+
+                cardEauVal: document.getElementById('cardEauVal'),
+                cardEauPct: document.getElementById('cardEauPct'),
+                cardInfraVal: document.getElementById('cardInfraVal'),
+                cardInfraPct: document.getElementById('cardInfraPct'),
+                cardPrepVal: document.getElementById('cardPrepVal'),
+                cardPrepPct: document.getElementById('cardPrepPct'),
+                cardOptionsVal: document.getElementById('cardOptionsVal'),
+                cardOptionsPct: document.getElementById('cardOptionsPct'),
+
+                summaryTableBody: document.getElementById('summaryTableBody'),
+                tableGrandTotal: document.getElementById('tableGrandTotal'),
+
+                // Boutons globaux
+                btnPresetEco: document.getElementById('btnPresetEco'),
+                btnPresetStd: document.getElementById('btnPresetStd'),
+                btnCopySummary: document.getElementById('btnCopySummary'),
+                btnPrintPdf: document.getElementById('btnPrintPdf'),
+                btnResetAll: document.getElementById('btnResetAll'),
+
+                // Toast
+                toastNotification: document.getElementById('toastNotification'),
+                toastMessage: document.getElementById('toastMessage'),
+                toastIcon: document.getElementById('toastIcon')
+            };
+
+            // --- UTILITAIRES DE FORMATAGE ---
+            function formatFCFA(amount) {
+                const rounded = Math.round(amount || 0);
+                return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA';
+            }
+
+            function formatNumber(num) {
+                return Math.round(num || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+            }
+
+            let toastTimeout;
+            function showToast(message, type = 'success') {
+                els.toastMessage.textContent = message;
+                if (type === 'success') {
+                    els.toastIcon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
+                } else {
+                    els.toastIcon.className = 'fa-solid fa-circle-info text-sky-400 text-lg';
+                }
+                els.toastNotification.classList.remove('translate-y-24', 'opacity-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    els.toastNotification.classList.add('translate-y-24', 'opacity-0');
+                }, 3200);
+            }
+
+            // --- GESTION DU MODE DE DÉFRICHAGE ---
+            function updateDefrichageButtonsUI() {
+                els.defrichageBtns.forEach(btn => {
+                    const mode = btn.getAttribute('data-mode');
+                    if (mode === state.defrichageMode) {
+                        btn.className = 'defrichage-btn py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center bg-emerald-600 text-white border-emerald-600 shadow-xs';
+                    } else {
+                        btn.className = 'defrichage-btn py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold border transition text-center bg-white text-slate-700 border-slate-200 hover:border-emerald-400';
+                    }
+                });
+            }
+
+            // --- RENDU DES POSTES PERSONNALISÉS ---
+            function renderCustomItems() {
+                els.customItemsContainer.innerHTML = '';
+                if (state.customItems.length === 0) {
+                    els.emptyCustomHint.classList.remove('hidden');
+                    return;
+                }
+                els.emptyCustomHint.classList.add('hidden');
+
+                state.customItems.forEach((item) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200';
+                    row.innerHTML = `
+                        <input type="text" placeholder="Libellé du poste (ex: Motoculteur)" value="${item.label.replace(/"/g, '&quot;')}"
+                            data-id="${item.id}" class="custom-label-input flex-grow rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 focus:border-emerald-500 outline-none">
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-grow sm:w-40">
+                                <input type="number" min="0" step="10000" value="${item.amount}"
+                                    data-id="${item.id}" class="custom-amount-input w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 pr-12 text-xs sm:text-sm font-bold text-slate-800 focus:border-emerald-500 outline-none">
+                                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400">FCFA</span>
+                            </div>
+                            <button type="button" data-id="${item.id}" class="btn-remove-custom no-print p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Supprimer">
+                                <i class="fa-solid fa-trash-can text-sm"></i>
+                            </button>
+                        </div>
+                    `;
+                    els.customItemsContainer.appendChild(row);
+                });
+
+                // Attacher les écouteurs sur les champs dynamiques
+                document.querySelectorAll('.custom-label-input').forEach(input => {
+                    input.addEventListener('input', (e) => {
+                        const id = e.target.getAttribute('data-id');
+                        const target = state.customItems.find(i => i.id === id);
+                        if (target) {
+                            target.label = e.target.value;
+                            calculateAndRender();
+                        }
+                    });
+                });
+
+                document.querySelectorAll('.custom-amount-input').forEach(input => {
+                    input.addEventListener('input', (e) => {
+                        const id = e.target.getAttribute('data-id');
+                        const target = state.customItems.find(i => i.id === id);
+                        if (target) {
+                            target.amount = Math.max(0, parseFloat(e.target.value) || 0);
+                            calculateAndRender();
+                        }
+                    });
+                });
+
+                document.querySelectorAll('.btn-remove-custom').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const id = e.currentTarget.getAttribute('data-id');
+                        state.customItems = state.customItems.filter(i => i.id !== id);
+                        renderCustomItems();
+                        calculateAndRender();
+                    });
+                });
+            }
+
+            // --- CALCUL PRINCIPAL ET MISE À JOUR DU DOM ---
+            function calculateAndRender() {
+                const ha = Math.max(0.01, state.superficie);
+
+                // 1. Préparation terrain
+                const totalDefrichage = state.defrichageUnit * ha;
+                const totalLabour = state.labourUnit * ha;
+                const subtotalPrep = totalDefrichage + totalLabour;
+
+                // 2. Eau & Énergie
+                const totalForage = state.foragePrixMetre * state.forageProfondeur;
+                const totalBassin = state.bassin;
+                const totalSolaire = state.solaire;
+                const totalIrrigation = state.irrigationUnit * ha;
+                const subtotalEau = totalForage + totalBassin + totalSolaire + totalIrrigation;
+
+                // 3. Infrastructures & Sécurité
+                const clotureFactor = state.clotureScale ? Math.sqrt(ha) : 1;
+                const totalCloture = state.clotureBase * clotureFactor;
+                const totalHangar = state.hangar;
+                const subtotalInfra = totalCloture + totalHangar;
+
+                // Total CAPEX de base (hors imprévus et OPEX)
+                const totalCustomItems = state.customItems.reduce((acc, item) => acc + (item.amount || 0), 0);
+                const baseCapex = subtotalPrep + subtotalEau + subtotalInfra + totalCustomItems;
+
+                // 4. Imprévus & OPEX
+                const totalImprevus = baseCapex * (state.imprevusPct / 100);
+                const totalOpex = state.opex;
+                const subtotalOptions = totalImprevus + totalOpex + totalCustomItems;
+
+                // Total Global
+                const grandTotal = baseCapex + totalImprevus + totalOpex;
+                const costPerHa = grandTotal / ha;
+
+                // --- MISE À JOUR DES TEXTES DES CARTES DE SAISIE ---
+                els.badgeSuperficie.textContent = `${ha.toLocaleString('fr-FR')} ha`;
+                els.displayMetresCarres.textContent = `${formatNumber(ha * 10000)} m²`;
+
+                els.totalDefrichageDisplay.textContent = formatFCFA(totalDefrichage);
+                els.formulaDefrichage.textContent = `${formatNumber(state.defrichageUnit)} × ${ha.toLocaleString('fr-FR')} ha`;
+
+                els.totalLabourDisplay.textContent = formatFCFA(totalLabour);
+
+                els.totalForageDisplay.textContent = formatFCFA(totalForage);
+                els.totalIrrigationDisplay.textContent = formatFCFA(totalIrrigation);
+                els.formulaIrrigation.textContent = `${formatNumber(state.irrigationUnit)} × ${ha.toLocaleString('fr-FR')} ha`;
+
+                els.totalClotureDisplay.textContent = formatFCFA(totalCloture);
+                if (state.clotureScale) {
+                    els.clotureHelpText.innerHTML = `Mise à l'échelle active : <strong class="text-indigo-600">${formatNumber(state.clotureBase)} × √${ha.toLocaleString('fr-FR')} (×${clotureFactor.toFixed(2)})</strong>`;
+                } else {
+                    els.clotureHelpText.textContent = `Montant fixe saisi directement (base standard : 1 500 000 FCFA pour 1 ha).`;
+                }
+                els.totalHangarDisplay.textContent = formatFCFA(totalHangar);
+
+                els.labelImprevusPct.textContent = `${state.imprevusPct} %`;
+                els.totalImprevusDisplay.textContent = formatFCFA(totalImprevus);
+
+                // Sous-totaux de sections
+                els.subtotalPrep.textContent = formatFCFA(subtotalPrep);
+                els.subtotalEau.textContent = formatFCFA(subtotalEau);
+                els.subtotalInfra.textContent = formatFCFA(subtotalInfra);
+                els.subtotalOptions.textContent = formatFCFA(subtotalOptions);
+
+                // --- MISE À JOUR DU TABLEAU DE BORD SOMBRE ---
+                els.grandTotalDisplay.textContent = formatFCFA(grandTotal);
+                els.capexOnlyDisplay.textContent = formatFCFA(baseCapex);
+                els.costPerHaDisplay.textContent = formatFCFA(costPerHa);
+
+                // Pourcentages par pôle
+                const safeTotal = grandTotal > 0 ? grandTotal : 1;
+                const pctEau = Math.round((subtotalEau / safeTotal) * 100);
+                const pctInfra = Math.round((subtotalInfra / safeTotal) * 100);
+                const pctPrep = Math.round((subtotalPrep / safeTotal) * 100);
+                const pctOptions = Math.max(0, 100 - (pctEau + pctInfra + pctPrep));
+
+                els.barEau.style.width = `${(subtotalEau / safeTotal) * 100}%`;
+                els.barInfra.style.width = `${(subtotalInfra / safeTotal) * 100}%`;
+                els.barPrep.style.width = `${(subtotalPrep / safeTotal) * 100}%`;
+                els.barOptions.style.width = `${(subtotalOptions / safeTotal) * 100}%`;
+
+                els.cardEauVal.textContent = formatFCFA(subtotalEau);
+                els.cardEauPct.textContent = `(${pctEau} %)`;
+
+                els.cardInfraVal.textContent = formatFCFA(subtotalInfra);
+                els.cardInfraPct.textContent = `(${pctInfra} %)`;
+
+                els.cardPrepVal.textContent = formatFCFA(subtotalPrep);
+                els.cardPrepPct.textContent = `(${pctPrep} %)`;
+
+                els.cardOptionsVal.textContent = formatFCFA(subtotalOptions);
+                els.cardOptionsPct.textContent = `(${pctOptions} %)`;
+
+                // Tag du mode actif
+                if (state.defrichageMode === 'manuel' && state.labourUnit <= 35000) {
+                    els.summaryModeTag.textContent = 'Option Économique';
+                } else if (state.defrichageMode === 'machine') {
+                    els.summaryModeTag.textContent = 'Option Mécanisée';
+                } else {
+                    els.summaryModeTag.textContent = 'Configuration Personnalisée';
+                }
+
+                // --- MISE À JOUR DU TABLEAU RÉCAPITULATIF ---
+                const rows = [
+                    { label: `Défrichage / Nettoyage (${ha} ha)`, amount: totalDefrichage },
+                    { label: `Labour du sol (${ha} ha)`, amount: totalLabour },
+                    { label: `Forage (${state.forageProfondeur} m × ${formatNumber(state.foragePrixMetre)})`, amount: totalForage },
+                    { label: `Bassin de rétention`, amount: totalBassin },
+                    { label: `Installation solaire`, amount: totalSolaire },
+                    { label: `Système d'irrigation (${ha} ha)`, amount: totalIrrigation },
+                    { label: `Clôture périphérique`, amount: totalCloture },
+                    { label: `Hangar de stockage`, amount: totalHangar }
+                ];
+
+                state.customItems.forEach(item => {
+                    if (item.amount > 0 || item.label.trim() !== '') {
+                        rows.push({
+                            label: item.label.trim() || 'Poste supplémentaire',
+                            amount: item.amount
+                        });
+                    }
+                });
+
+                if (state.imprevusPct > 0) {
+                    rows.push({ label: `Imprévus (${state.imprevusPct} %)`, amount: totalImprevus });
+                }
+                if (totalOpex > 0) {
+                    rows.push({ label: `Fonds de roulement (OPEX)`, amount: totalOpex });
+                }
+
+                els.summaryTableBody.innerHTML = rows.map(r => `
+                    <tr>
+                        <td class="py-2 pr-2 text-slate-600">${r.label}</td>
+                        <td class="py-2 text-right font-semibold text-slate-800 whitespace-nowrap">${formatFCFA(r.amount)}</td>
+                    </tr>
+                `).join('');
+
+                els.tableGrandTotal.textContent = formatFCFA(grandTotal);
+
+                // Sauvegarde pour la fonction "Copier"
+                window.__latestBudgetData = {
+                    ha,
+                    rows,
+                    baseCapex,
+                    grandTotal,
+                    costPerHa
+                };
+            }
+
+            // --- SYNCHRONISATION DES CHAMPS INPUTS <-> STATE ---
+            function syncInputsFromState() {
+                els.inputSuperficie.value = state.superficie;
+                els.rangeSuperficie.value = Math.min(10, Math.max(0.5, state.superficie));
+                els.inputDefrichageUnit.value = state.defrichageUnit;
+                els.inputLabourUnit.value = state.labourUnit;
+                els.rangeLabour.value = Math.min(80000, Math.max(30000, state.labourUnit));
+                els.inputForagePrixMetre.value = state.foragePrixMetre;
+                els.inputForageProfondeur.value = state.forageProfondeur;
+                els.inputBassin.value = state.bassin;
+                els.inputSolaire.value = state.solaire;
+                els.inputIrrigationUnit.value = state.irrigationUnit;
+                els.inputClotureBase.value = state.clotureBase;
+                els.checkClotureScale.checked = state.clotureScale;
+                els.inputHangar.value = state.hangar;
+                els.rangeImprevus.value = state.imprevusPct;
+                els.inputOpex.value = state.opex;
+                updateDefrichageButtonsUI();
+                renderCustomItems();
+                calculateAndRender();
+            }
+
+            // --- ÉCOUTEURS D'ÉVÉNEMENTS ---
+            els.inputSuperficie.addEventListener('input', (e) => {
+                state.superficie = Math.max(0.05, parseFloat(e.target.value) || 0.05);
+                els.rangeSuperficie.value = Math.min(10, Math.max(0.5, state.superficie));
+                calculateAndRender();
+            });
+
+            els.rangeSuperficie.addEventListener('input', (e) => {
+                state.superficie = parseFloat(e.target.value) || 1;
+                els.inputSuperficie.value = state.superficie;
+                calculateAndRender();
+            });
+
+            els.defrichageBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.getAttribute('data-mode');
+                    state.defrichageMode = mode;
+                    if (mode === 'manuel') {
+                        state.defrichageUnit = 300000;
+                        els.inputDefrichageUnit.value = 300000;
+                    } else if (mode === 'machine') {
+                        state.defrichageUnit = 600000;
+                        els.inputDefrichageUnit.value = 600000;
+                    } else {
+                        els.inputDefrichageUnit.focus();
+                    }
+                    updateDefrichageButtonsUI();
+                    calculateAndRender();
+                });
+            });
+
+            els.inputDefrichageUnit.addEventListener('input', (e) => {
+                const val = Math.max(0, parseFloat(e.target.value) || 0);
+                state.defrichageUnit = val;
+                if (val === 300000) state.defrichageMode = 'manuel';
+                else if (val === 600000) state.defrichageMode = 'machine';
+                else state.defrichageMode = 'custom';
+                updateDefrichageButtonsUI();
+                calculateAndRender();
+            });
+
+            els.inputLabourUnit.addEventListener('input', (e) => {
+                state.labourUnit = Math.max(0, parseFloat(e.target.value) || 0);
+                els.rangeLabour.value = Math.min(80000, Math.max(30000, state.labourUnit));
+                calculateAndRender();
+            });
+
+            els.rangeLabour.addEventListener('input', (e) => {
+                state.labourUnit = parseFloat(e.target.value) || 0;
+                els.inputLabourUnit.value = state.labourUnit;
+                calculateAndRender();
+            });
+
+            els.inputForagePrixMetre.addEventListener('input', (e) => {
+                state.foragePrixMetre = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.inputForageProfondeur.addEventListener('input', (e) => {
+                state.forageProfondeur = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.inputBassin.addEventListener('input', (e) => {
+                state.bassin = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.inputSolaire.addEventListener('input', (e) => {
+                state.solaire = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.inputIrrigationUnit.addEventListener('input', (e) => {
+                state.irrigationUnit = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.inputClotureBase.addEventListener('input', (e) => {
+                state.clotureBase = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.checkClotureScale.addEventListener('change', (e) => {
+                state.clotureScale = e.target.checked;
+                calculateAndRender();
+            });
+
+            els.inputHangar.addEventListener('input', (e) => {
+                state.hangar = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.rangeImprevus.addEventListener('input', (e) => {
+                state.imprevusPct = parseInt(e.target.value, 10) || 0;
+                calculateAndRender();
+            });
+
+            els.inputOpex.addEventListener('input', (e) => {
+                state.opex = Math.max(0, parseFloat(e.target.value) || 0);
+                calculateAndRender();
+            });
+
+            els.quickOpexBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const add = parseFloat(btn.getAttribute('data-opex'));
+                    if (add === 0) {
+                        state.opex = 0;
+                    } else {
+                        state.opex += add;
+                    }
+                    els.inputOpex.value = state.opex;
+                    calculateAndRender();
+                });
+            });
+
+            // Ajouter un poste personnalisé
+            els.btnAddCustomItem.addEventListener('click', () => {
+                state.customItems.push({
+                    id: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                    label: '',
+                    amount: 0
+                });
+                renderCustomItems();
+                calculateAndRender();
+            });
+
+            // Préréglage : Option Économique
+            els.btnPresetEco.addEventListener('click', () => {
+                state.defrichageMode = 'manuel';
+                state.defrichageUnit = 300000;
+                state.labourUnit = 30000;
+                syncInputsFromState();
+                showToast('Préréglage "Option Économique" appliqué (Défrichage manuel + Labour 30k)');
+            });
+
+            // Préréglage : Option Standard Mécanisée
+            els.btnPresetStd.addEventListener('click', () => {
+                state.defrichageMode = 'machine';
+                state.defrichageUnit = 600000;
+                state.labourUnit = 80000;
+                syncInputsFromState();
+                showToast('Préréglage "Option Standard Mécanisée" appliqué (Machine + Labour 80k)');
+            });
+
+            // Réinitialisation complète
+            els.btnResetAll.addEventListener('click', () => {
+                state = {
+                    superficie: 1,
+                    defrichageMode: 'machine',
+                    defrichageUnit: 600000,
+                    labourUnit: 55000,
+                    clotureBase: 1500000,
+                    clotureScale: false,
+                    foragePrixMetre: 70000,
+                    forageProfondeur: 60,
+                    bassin: 800000,
+                    hangar: 2000000,
+                    solaire: 1500000,
+                    irrigationUnit: 2000000,
+                    imprevusPct: 5,
+                    opex: 0,
+                    customItems: []
+                };
+                syncInputsFromState();
+                showToast('Tous les paramètres ont été réinitialisés.');
+            });
+
+            // Copier le récapitulatif dans le presse-papiers (via execCommand pour compatibilité iframe)
+            els.btnCopySummary.addEventListener('click', () => {
+                const data = window.__latestBudgetData;
+                if (!data) return;
+
+                let text = `📊 BUDGET D'INVESTISSEMENT AGRICOLE (${data.ha} ha)\n`;
+                text += `==========================================\n`;
+                data.rows.forEach(r => {
+                    text += `• ${r.label} : ${formatFCFA(r.amount)}\n`;
+                });
+                text += `==========================================\n`;
+                text += `💰 INVESTISSEMENT CAPEX : ${formatFCFA(data.baseCapex)}\n`;
+                text += `✅ BUDGET TOTAL ESTIMÉ : ${formatFCFA(data.grandTotal)}\n`;
+                text += `📐 COÛT MOYEN / HECTARE : ${formatFCFA(data.costPerHa)}\n`;
+
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('Récapitulatif du budget copié dans le presse-papiers !');
+                } catch (err) {
+                    showToast('Impossible de copier automatiquement.', 'info');
+                }
+                document.body.removeChild(textarea);
+            });
+
+            // Imprimer / Exporter PDF
+            els.btnPrintPdf.addEventListener('click', () => {
+                window.print();
+            });
+
+            // Initialisation au chargement
+            syncInputsFromState();
+        });
+    </script>
+</body>
+</html>
